@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  go:
+    name: Go Lint, Test & Coverage (>=90%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check if Go packages exist
+        id: check_go
+        run: |
+          if find cmd internal -name '*.go' 2>/dev/null | grep -q .; then
+            echo "has_code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run golangci-lint
+        if: steps.check_go.outputs.has_code == 'true'
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
+      - name: Run tests with race detector & coverage gate (>=90%)
+        if: steps.check_go.outputs.has_code == 'true'
+        run: make coverage
+
+  web:
+    name: Web Typecheck, Lint & Coverage (>=90%)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if Web source exists
+        id: check_web
+        run: |
+          if [ -d web/src ] && find web/src -type f 2>/dev/null | grep -q .; then
+            echo "has_web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_web=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check_web.outputs.has_web == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        if: steps.check_web.outputs.has_web == 'true'
+        working-directory: web
+        run: npm ci
+
+      - name: Run typecheck, lint, and coverage (>=90%)
+        if: steps.check_web.outputs.has_web == 'true'
+        run: make web-check
+
+  docker:
+    name: Docker FROM scratch Build
+    runs-on: ubuntu-latest
+    needs: [go]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if cmd/mockguise exists
+        id: check_cmd
+        run: |
+          if [ -d cmd/mockguise ] && find cmd/mockguise -name '*.go' 2>/dev/null | grep -q .; then
+            echo "has_cmd=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_cmd=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build FROM scratch image
+        if: steps.check_cmd.outputs.has_cmd == 'true'
+        run: make docker-build

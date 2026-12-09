@@ -1,0 +1,23 @@
+# Binaries & build outputs
+/bin/
+/dist/
+mockguise
+*.exe
+*.out
+coverage.txt
+
+# Go
+vendor/
+
+# Web (Node / React / Vite)
+web/node_modules/
+web/dist/
+web/coverage/
+web/.vite/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

@@ -1,0 +1,81 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  enable:
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - dogsled
+    - dupl
+    - err113
+    - errcheck
+    - errorlint
+    - exhaustive
+    - funlen
+    - gocognit
+    - goconst
+    - gocritic
+    - gosec
+    - govet
+    - ineffassign
+    - lll
+    - misspell
+    - nakedret
+    - nestif
+    - nolintlint
+    - revive
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+    - wrapcheck
+
+  settings:
+    depguard:
+      rules:
+        core-purity:
+          files:
+            - "**/internal/core/**"
+          deny:
+            - pkg: "github.com/mockguise/mockguise/internal/storage"
+              desc: "internal/core must not depend on infrastructure adapters (SOLID Dependency Inversion)"
+            - pkg: "github.com/mockguise/mockguise/internal/filesystem"
+              desc: "internal/core must not depend on infrastructure adapters (SOLID Dependency Inversion)"
+            - pkg: "github.com/mockguise/mockguise/internal/server"
+              desc: "internal/core must not depend on infrastructure adapters (SOLID Dependency Inversion)"
+            - pkg: "github.com/mockguise/mockguise/internal/admin"
+              desc: "internal/core must not depend on infrastructure adapters (SOLID Dependency Inversion)"
+            - pkg: "github.com/mockguise/mockguise/internal/proxy"
+              desc: "internal/core must not depend on infrastructure adapters (SOLID Dependency Inversion)"
+            - pkg: "net/http"
+              desc: "internal/core must stay transport-agnostic"
+    funlen:
+      lines: 60
+      statements: 40
+    gocognit:
+      min-complexity: 15
+    lll:
+      line-length: 120
+    nestif:
+      min-complexity: 4
+    revive:
+      rules:
+        - name: exported
+        - name: var-naming
+        - name: error-return
+        - name: error-strings
+        - name: if-return
+        - name: early-return
+        - name: context-as-argument
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
