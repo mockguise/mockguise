@@ -12,5 +12,10 @@ mockguise validate --mappings-dir ./mappings
 ```
 
 ## Expected Behavior
-- Exits `0` if all YAML files are valid.
-- Exits non-zero with file path, line/field context, and clear error messages on invalid mappings.
+- Exits `0` if all YAML files in `--mappings-dir` are valid.
+- Exits `1` printing formatted errors (`file:line (field): message`) for:
+  - YAML syntax errors or unknown fields (`KnownFields(true)`).
+  - Mutually exclusive path matchers (`path`, `pathPrefix`, `pathRegex`).
+  - Invalid regex patterns in `pathRegex` or header/query `regex` matchers.
+  - Invalid `response.status` (must be `0` or `100..599`).
+  - Mutually exclusive `response.body` and `response.bodyBase64`, or invalid base64 payload.
