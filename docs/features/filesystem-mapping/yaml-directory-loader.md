@@ -1,6 +1,6 @@
 # YAML Directory Loader
 
-- **Status**: `Planned` (Phase 1 — Front 1B)
+- **Status**: `In Progress` (Phase 1 — Front 1B)
 - **Domain**: Filesystem Mapping
 
 ## Purpose
