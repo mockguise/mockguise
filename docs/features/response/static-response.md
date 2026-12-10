@@ -1,6 +1,6 @@
 # Static Responses
 
-- **Status**: `In Progress` (Phase 1 — Front 1D)
+- **Status**: `Done` (Phase 1 — Front 1D)
 - **Domain**: Response & Simulation
 
 ## Purpose

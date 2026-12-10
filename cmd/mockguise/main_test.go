@@ -2,16 +2,31 @@ package main
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/mockguise/mockguise/internal/server"
 )
 
 const (
+	cmdServe        = "serve"
 	cmdValidate     = "validate"
 	flagMappingsDir = "--mappings-dir"
+	flagHost        = "--host"
+	flagPort        = "--port"
+	loopbackHost    = "127.0.0.1"
 )
+
+var errMockServeFailure = errors.New("mock serve failure")
 
 func TestRunUsageAndUnknownCommands(t *testing.T) {
 	t.Parallel()
@@ -122,4 +137,128 @@ func TestRunValidateErrorsAndFlags(t *testing.T) {
 			t.Fatalf("expected exit 1, got %d", code)
 		}
 	})
+}
+
+func TestRunServeFlagsAndErrors(t *testing.T) {
+	t.Parallel()
+
+	t.Run("serve help flag", func(t *testing.T) {
+		t.Parallel()
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{cmdServe, "--help"}, &stdout, &stderr); code != 0 {
+			t.Fatalf("expected exit 0, got %d", code)
+		}
+	})
+
+	t.Run("serve unknown flag", func(t *testing.T) {
+		t.Parallel()
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{cmdServe, "--unknown-flag"}, &stdout, &stderr); code != 1 {
+			t.Fatalf("expected exit 1, got %d", code)
+		}
+	})
+
+	t.Run("serve invalid mappings dir", func(t *testing.T) {
+		t.Parallel()
+		dir := filepath.Join(t.TempDir(), "missing")
+		var stdout, stderr bytes.Buffer
+		if code := run([]string{cmdServe, flagMappingsDir, dir}, &stdout, &stderr); code != 1 {
+			t.Fatalf("expected exit 1, got %d", code)
+		}
+		if !strings.Contains(stderr.String(), "load mappings failed:") {
+			t.Fatalf("expected load mappings failed, got %q", stderr.String())
+		}
+	})
+
+	t.Run("serve runner returns error", func(t *testing.T) {
+		t.Parallel()
+		dir := t.TempDir()
+		if err := os.WriteFile(filepath.Join(dir, "ok.yaml"), []byte("request:\n  path: /ok\n"), 0o600); err != nil {
+			t.Fatalf("write file: %v", err)
+		}
+		var stdout, stderr bytes.Buffer
+		code := runWithContext(
+			context.Background(),
+			[]string{cmdServe, flagMappingsDir, dir, flagHost, loopbackHost, flagPort, "9090"},
+			&stdout,
+			&stderr,
+			func(_ context.Context, _ *server.Server) error {
+				return errMockServeFailure
+			},
+		)
+		if code != 1 {
+			t.Fatalf("expected exit 1, got %d", code)
+		}
+		if !strings.Contains(stderr.String(), "server error:") {
+			t.Fatalf("expected server error, got %q", stderr.String())
+		}
+	})
+}
+
+func TestRunServeInjectedRunner(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	stubYAML := "request:\n  method: GET\n  path: /ping\nresponse:\n  status: 200\n  body: pong\n"
+	if err := os.WriteFile(filepath.Join(dir, "ping.yaml"), []byte(stubYAML), 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	var stdout, stderr bytes.Buffer
+	code := runWithContext(
+		ctx,
+		[]string{cmdServe, flagMappingsDir, dir, flagHost, loopbackHost, flagPort, "8081"},
+		&stdout,
+		&stderr,
+		func(_ context.Context, srv *server.Server) error {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/ping", nil)
+			srv.Handler().ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.String() != "pong" {
+				t.Fatalf("unexpected stub response: %d %q", rec.Code, rec.Body.String())
+			}
+			return nil
+		},
+	)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr.String())
+	}
+	if !strings.Contains(stdout.String(), "serving 1 stub(s) on 127.0.0.1:8081") {
+		t.Fatalf("unexpected stdout: %q", stdout.String())
+	}
+}
+
+func TestRunServeRealServerCancel(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	stubYAML := "request:\n  method: GET\n  path: /ping\nresponse:\n  status: 200\n  body: pong\n"
+	if err := os.WriteFile(filepath.Join(dir, "ping.yaml"), []byte(stubYAML), 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	ln, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	_ = ln.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+
+	var stdout, stderr bytes.Buffer
+	code := runWithContext(
+		ctx,
+		[]string{cmdServe, flagMappingsDir, dir, flagHost, loopbackHost, flagPort, strconv.Itoa(port)},
+		&stdout,
+		&stderr,
+		defaultServerRunner,
+	)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr.String())
+	}
 }
