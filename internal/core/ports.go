@@ -45,3 +45,10 @@ type StubLoader interface {
 	Load(ctx context.Context, dir string) ([]Stub, error)
 	Validate(ctx context.Context, dir string) ([]ValidationError, error)
 }
+
+// ScenarioStore manages named scenario states for stateful request matching and transitions.
+type ScenarioStore interface {
+	GetState(ctx context.Context, name string) (string, error)
+	SetState(ctx context.Context, name, state string) error
+	Reset(ctx context.Context) error
+}

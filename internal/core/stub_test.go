@@ -60,4 +60,34 @@ func TestStub_CloneNilMaps(t *testing.T) {
 	if cloned.Request.Headers != nil || cloned.Request.Query != nil || cloned.Response.Headers != nil {
 		t.Fatalf("expected nil maps to remain nil, got %+v", cloned)
 	}
+	if cloned.Scenario != nil {
+		t.Fatalf("expected nil scenario to remain nil, got %+v", cloned.Scenario)
+	}
+}
+
+func TestStub_CloneScenario(t *testing.T) {
+	t.Parallel()
+
+	orig := core.Stub{
+		ID: "scenario-stub",
+		Scenario: &core.ScenarioConfig{
+			Name:          "user-lifecycle",
+			RequiredState: core.DefaultScenarioState,
+			NewState:      "Created",
+		},
+	}
+
+	cloned := orig.Clone()
+	if cloned.Scenario == nil {
+		t.Fatal("expected cloned scenario to be non-nil")
+	}
+	cloned.Scenario.RequiredState = "Mutated"
+	cloned.Scenario.NewState = "Deleted"
+
+	if orig.Scenario.RequiredState != core.DefaultScenarioState {
+		t.Fatalf("original scenario RequiredState mutated: %q", orig.Scenario.RequiredState)
+	}
+	if orig.Scenario.NewState != "Created" {
+		t.Fatalf("original scenario NewState mutated: %q", orig.Scenario.NewState)
+	}
 }

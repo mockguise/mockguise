@@ -18,6 +18,7 @@ type yamlDocument struct {
 	ID       string        `yaml:"id"`
 	Name     string        `yaml:"name"`
 	Priority int           `yaml:"priority"`
+	Scenario *yamlScenario `yaml:"scenario"`
 	Request  *yamlRequest  `yaml:"request"`
 	Response *yamlResponse `yaml:"response"`
 }
@@ -27,6 +28,7 @@ func (d yamlDocument) isEmpty() bool {
 		d.ID == "" &&
 		d.Name == "" &&
 		d.Priority == 0 &&
+		d.Scenario == nil &&
 		d.Request == nil &&
 		d.Response == nil
 }
@@ -35,6 +37,7 @@ func (d yamlDocument) hasStubFields() bool {
 	return d.ID != "" ||
 		d.Name != "" ||
 		d.Priority != 0 ||
+		d.Scenario != nil ||
 		d.Request != nil ||
 		d.Response != nil
 }
@@ -43,8 +46,15 @@ type yamlStub struct {
 	ID       string        `yaml:"id"`
 	Name     string        `yaml:"name"`
 	Priority int           `yaml:"priority"`
+	Scenario *yamlScenario `yaml:"scenario"`
 	Request  *yamlRequest  `yaml:"request"`
 	Response *yamlResponse `yaml:"response"`
+}
+
+type yamlScenario struct {
+	Name          string `yaml:"name"`
+	RequiredState string `yaml:"requiredState"`
+	NewState      string `yaml:"newState"`
 }
 
 type yamlRequest struct {
@@ -57,10 +67,27 @@ type yamlRequest struct {
 }
 
 type yamlResponse struct {
-	Status     int               `yaml:"status"`
-	Headers    map[string]string `yaml:"headers"`
-	Body       *string           `yaml:"body"`
-	BodyBase64 *string           `yaml:"bodyBase64"`
+	Status     int                       `yaml:"status"`
+	Headers    map[string]yamlLineString `yaml:"headers"`
+	Body       *yamlLineString           `yaml:"body"`
+	BodyBase64 *string                   `yaml:"bodyBase64"`
+	Template   bool                      `yaml:"template"`
+}
+
+type yamlLineString struct {
+	Value string
+	Line  int
+}
+
+// UnmarshalYAML decodes a scalar string and records its YAML line number.
+func (s *yamlLineString) UnmarshalYAML(value *yaml.Node) error {
+	var v string
+	if err := value.Decode(&v); err != nil {
+		return fmt.Errorf("decode string field: %w", err)
+	}
+	s.Value = v
+	s.Line = value.Line
+	return nil
 }
 
 // YAMLStringMatcher represents a header or query matcher in YAML, supporting

@@ -19,6 +19,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/mockguise/mockguise/internal/core"
+	"github.com/mockguise/mockguise/internal/response"
 )
 
 var _ core.StubLoader = (*Loader)(nil)
@@ -193,6 +194,7 @@ func extractDocStubs(relPath string, doc yamlDocument) ([]yamlStub, []core.Valid
 		ID:       doc.ID,
 		Name:     doc.Name,
 		Priority: doc.Priority,
+		Scenario: doc.Scenario,
 		Request:  doc.Request,
 		Response: doc.Response,
 	}}, nil
@@ -244,10 +246,12 @@ func convertStub(relPath string, index, loadOrder int, ys yamlStub) (core.Stub, 
 		id = fmt.Sprintf("%s#%d", relPath, index)
 	}
 
+	scenarioCfg, scenarioErrs := convertScenario(relPath, ys.Scenario)
 	reqPattern, reqErrs := convertRequest(relPath, ys.Request)
 	respDef, respErrs := convertResponse(relPath, ys.Response)
 
 	var allErrs []core.ValidationError
+	allErrs = append(allErrs, scenarioErrs...)
 	allErrs = append(allErrs, reqErrs...)
 	allErrs = append(allErrs, respErrs...)
 	if len(allErrs) > 0 {
@@ -260,8 +264,44 @@ func convertStub(relPath string, index, loadOrder int, ys yamlStub) (core.Stub, 
 		Priority:  ys.Priority,
 		Source:    relPath,
 		LoadOrder: loadOrder,
+		Scenario:  scenarioCfg,
 		Request:   reqPattern,
 		Response:  respDef,
+	}, nil
+}
+
+func convertScenario(relPath string, sc *yamlScenario) (*core.ScenarioConfig, []core.ValidationError) {
+	if sc == nil {
+		return nil, nil
+	}
+
+	name := strings.TrimSpace(sc.Name)
+	requiredState := strings.TrimSpace(sc.RequiredState)
+	newState := strings.TrimSpace(sc.NewState)
+
+	var errs []core.ValidationError
+	if name == "" {
+		errs = append(errs, core.ValidationError{
+			File:    relPath,
+			Field:   "scenario.name",
+			Message: "scenario.name is required",
+		})
+	}
+	if requiredState == "" && newState == "" {
+		errs = append(errs, core.ValidationError{
+			File:    relPath,
+			Field:   "scenario",
+			Message: "scenario must define requiredState or newState",
+		})
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+
+	return &core.ScenarioConfig{
+		Name:          name,
+		RequiredState: requiredState,
+		NewState:      newState,
 	}, nil
 }
 
@@ -437,7 +477,7 @@ func convertResponse(relPath string, resp *yamlResponse) (core.ResponseDefinitio
 			Message: "body and bodyBase64 are mutually exclusive",
 		})
 	case resp.Body != nil:
-		body = *resp.Body
+		body = resp.Body.Value
 	case resp.BodyBase64 != nil:
 		if _, err := base64.StdEncoding.DecodeString(*resp.BodyBase64); err != nil {
 			errs = append(errs, core.ValidationError{
@@ -450,12 +490,61 @@ func convertResponse(relPath string, resp *yamlResponse) (core.ResponseDefinitio
 		}
 	}
 
+	if resp.Template {
+		errs = append(errs, validateResponseTemplates(relPath, resp)...)
+	}
+
 	return core.ResponseDefinition{
 		Status:     status,
-		Headers:    maps.Clone(resp.Headers),
+		Headers:    convertResponseHeaders(resp.Headers),
 		Body:       body,
 		BodyBase64: bodyBase64,
+		Template:   resp.Template,
 	}, errs
+}
+
+func convertResponseHeaders(raw map[string]yamlLineString) map[string]string {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(raw))
+	for k, v := range raw {
+		out[k] = v.Value
+	}
+	return out
+}
+
+func validateResponseTemplates(relPath string, resp *yamlResponse) []core.ValidationError {
+	var errs []core.ValidationError
+	if resp.BodyBase64 != nil {
+		errs = append(errs, core.ValidationError{
+			File:    relPath,
+			Field:   "response",
+			Message: "template cannot be used with bodyBase64",
+		})
+	}
+	if resp.Body != nil {
+		if err := response.ValidateTemplate(resp.Body.Value); err != nil {
+			errs = append(errs, core.ValidationError{
+				File:    relPath,
+				Line:    resp.Body.Line,
+				Field:   "response.body",
+				Message: err.Error(),
+			})
+		}
+	}
+	for _, key := range slices.Sorted(maps.Keys(resp.Headers)) {
+		hdr := resp.Headers[key]
+		if err := response.ValidateTemplate(hdr.Value); err != nil {
+			errs = append(errs, core.ValidationError{
+				File:    relPath,
+				Line:    hdr.Line,
+				Field:   "response.headers." + key,
+				Message: err.Error(),
+			})
+		}
+	}
+	return errs
 }
 
 func countNonNilStrings(vals ...*string) int {

@@ -267,6 +267,12 @@ func TestLoaderResponseValidationErrors(t *testing.T) {
 			content: "response:\n  body: hello\n  bodyBase64: aGVsbG8=\n",
 		},
 		{name: "invalid bodyBase64", content: "response:\n  bodyBase64: \"!!!not-base64!!!\"\n"},
+		{name: "template with bodyBase64", content: "response:\n  template: true\n  bodyBase64: aGVsbG8=\n"},
+		{name: "invalid template body", content: "response:\n  template: true\n  body: \"{{if .Request.Method}}\"\n"},
+		{
+			name:    "invalid template header",
+			content: "response:\n  template: true\n  headers:\n    Location: \"/users/{{.Missing\"\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -312,4 +318,113 @@ func TestLoaderMissingDirectoryAndCanceledContext(t *testing.T) {
 	if _, err := loader.Validate(ctx, t.TempDir()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled from Validate, got %v", err)
 	}
+}
+
+func TestLoaderTemplateValidationWithLineNumbers(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, dir, "ok.yaml", `
+request:
+  path: /users
+response:
+  template: true
+  headers:
+    Location: "/users/{{uuid}}"
+  body: |
+    {"id":"{{uuid}}"}
+`)
+	writeTestFile(t, dir, "bad.yaml",
+		"response:\n  template: true\n  headers:\n    Location: \"{{.Broken\"\n  body: \"{{unknownFunc}}\"\n")
+
+	stubs, err := filesystem.NewLoader().Load(context.Background(), dir)
+	if err == nil {
+		t.Fatalf("expected Load to fail on bad.yaml, got %d stubs", len(stubs))
+	}
+
+	valErrs, err := filesystem.NewLoader().Validate(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("Validate failed: %v", err)
+	}
+	if len(valErrs) != 2 {
+		t.Fatalf("expected 2 validation errors, got %d: %+v", len(valErrs), valErrs)
+	}
+	for _, ve := range valErrs {
+		if ve.File != "bad.yaml" || ve.Line == 0 {
+			t.Errorf("expected bad.yaml with non-zero line, got %+v", ve)
+		}
+	}
+}
+
+func TestLoaderScenarios(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, dir, "flow.yaml", `
+stubs:
+  - id: get-before-create
+    scenario:
+      name: user-lifecycle
+      requiredState: Started
+    request:
+      method: GET
+      path: /users/1
+    response:
+      status: 404
+  - id: create-user
+    scenario:
+      name: user-lifecycle
+      newState: Created
+    request:
+      method: POST
+      path: /users
+    response:
+      status: 201
+`)
+
+	stubs, err := filesystem.NewLoader().Load(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("unexpected load error: %v", err)
+	}
+	if len(stubs) != 2 {
+		t.Fatalf("expected 2 stubs, got %d", len(stubs))
+	}
+	if stubs[0].Scenario == nil || stubs[0].Scenario.Name != "user-lifecycle" ||
+		stubs[0].Scenario.RequiredState != "Started" || stubs[0].Scenario.NewState != "" {
+		t.Fatalf("unexpected first scenario: %+v", stubs[0].Scenario)
+	}
+	if stubs[1].Scenario == nil || stubs[1].Scenario.Name != "user-lifecycle" ||
+		stubs[1].Scenario.RequiredState != "" || stubs[1].Scenario.NewState != "Created" {
+		t.Fatalf("unexpected second scenario: %+v", stubs[1].Scenario)
+	}
+}
+
+func TestLoaderInvalidScenarios(t *testing.T) {
+	t.Parallel()
+
+	assertInvalidStubCase(t, "missing scenario name", `
+scenario:
+  requiredState: Started
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "blank scenario name", `
+scenario:
+  name: "   "
+  newState: Created
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "missing requiredState and newState", `
+scenario:
+  name: user-lifecycle
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "combine stubs with top-level scenario", `
+scenario:
+  name: user-lifecycle
+  newState: Created
+stubs:
+  - request:
+      path: /users
+`)
 }

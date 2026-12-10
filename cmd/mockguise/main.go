@@ -95,11 +95,12 @@ func runServe(
 		return 1
 	}
 
+	scenarioStore := storage.NewMemoryScenarioStore()
 	srv := server.New(
-		server.Config{Host: *host, Port: *port},
+		server.Config{Host: *host, Port: *port, Scenarios: scenarioStore},
 		store,
-		matcher.NewEngine(),
-		response.NewStaticBuilder(),
+		matcher.NewEngineWithScenarios(scenarioStore),
+		response.NewTemplateBuilder(response.NewStaticBuilder()),
 	)
 
 	_, _ = fmt.Fprintf(stdout, "serving %d stub(s) on %s:%d\n", len(stubs), *host, *port)
