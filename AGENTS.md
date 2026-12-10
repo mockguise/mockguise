@@ -18,8 +18,8 @@ This file defines the mandatory rules for all human contributors and AI agents w
      - Update the status in `docs/features/README.md` (`Planned` -> `In Progress` -> `Done`) so the index never stays `Planned` after a feature PR is merged.
      - Update `docs/architecture.md` if package boundaries, interfaces, or data flows change.
      - Update `roadmap/README.md` status (`Planned` -> `In Progress` -> `Done`).
-4. **Delete the branch after merge**:
-   - Feature branches MUST be deleted after their PR is merged into `main` (via GitHub's auto-delete on merge or `gh pr merge --delete-branch`).
+4. **Mark PRs to delete the branch on merge**:
+   - Every PR MUST be configured/merged to delete the source branch automatically on merge (GitHub's "Delete branch on merge" / `gh pr merge --delete-branch`).
 
 ---
 
