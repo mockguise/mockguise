@@ -8,19 +8,26 @@ import (
 
 	"github.com/mockguise/mockguise/internal/core"
 	"github.com/mockguise/mockguise/internal/matcher"
+	"github.com/mockguise/mockguise/internal/storage"
 )
 
 const (
-	methodGET       = "GET"
-	pathTest        = "/test"
-	pathV1Users     = "/v1/users"
-	pathAPIV1Prefix = "/api/v1/*"
-	pathAPIV1Users  = "/api/v1/users"
-	headerXTest     = "X-Test"
-	queryTag        = "tag"
-	queryPage       = "page"
-	valSample       = "val"
+	methodGET        = "GET"
+	methodPOST       = "POST"
+	pathTest         = "/test"
+	pathV1Users      = "/v1/users"
+	pathAPIV1Prefix  = "/api/v1/*"
+	pathAPIV1Users   = "/api/v1/users"
+	pathUserOne      = "/users/1"
+	scenarioUsers    = "users"
+	stubBeforeCreate = "before-create"
+	headerXTest      = "X-Test"
+	queryTag         = "tag"
+	queryPage        = "page"
+	valSample        = "val"
 )
+
+var errScenarioBoom = errors.New("scenario store down")
 
 type pathTestCase struct {
 	name      string
@@ -63,10 +70,10 @@ func TestEngine_Match_Methods(t *testing.T) {
 		wantScore int
 	}{
 		{name: "exact match", pattern: methodGET, reqMethod: methodGET, wantMatch: true, wantScore: 10},
-		{name: "case insensitive", pattern: "post", reqMethod: "POST", wantMatch: true, wantScore: 10},
+		{name: "case insensitive", pattern: "post", reqMethod: methodPOST, wantMatch: true, wantScore: 10},
 		{name: "empty wildcard", pattern: "", reqMethod: "DELETE", wantMatch: true, wantScore: 0},
 		{name: "star wildcard", pattern: "*", reqMethod: "PATCH", wantMatch: true, wantScore: 0},
-		{name: "mismatch", pattern: methodGET, reqMethod: "POST", wantMatch: false, wantScore: 0},
+		{name: "mismatch", pattern: methodGET, reqMethod: methodPOST, wantMatch: false, wantScore: 0},
 	}
 
 	for _, tc := range tests {
@@ -550,4 +557,105 @@ func TestEngine_Match_Concurrent(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+type failingScenarioStore struct {
+	err error
+}
+
+func (f failingScenarioStore) GetState(_ context.Context, _ string) (string, error) {
+	return "", f.err
+}
+
+func (f failingScenarioStore) SetState(_ context.Context, _, _ string) error {
+	return f.err
+}
+
+func (f failingScenarioStore) Reset(_ context.Context) error {
+	return f.err
+}
+
+func scenarioTestStubs() []core.Stub {
+	return []core.Stub{
+		{
+			ID:        stubBeforeCreate,
+			LoadOrder: 0,
+			Scenario:  &core.ScenarioConfig{Name: scenarioUsers, RequiredState: core.DefaultScenarioState},
+			Request: core.RequestPattern{
+				Method: methodGET,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: pathUserOne},
+			},
+		},
+		{
+			ID:        "after-create",
+			LoadOrder: 1,
+			Scenario:  &core.ScenarioConfig{Name: scenarioUsers, RequiredState: "Created"},
+			Request: core.RequestPattern{
+				Method: methodGET,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: pathUserOne},
+			},
+		},
+		{
+			ID:        "any-state",
+			LoadOrder: 2,
+			Scenario:  &core.ScenarioConfig{Name: scenarioUsers, NewState: "Reset"},
+			Request: core.RequestPattern{
+				Method: methodPOST,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: "/users"},
+			},
+		},
+	}
+}
+
+func TestEngine_Match_ScenariosNilStore(t *testing.T) {
+	t.Parallel()
+
+	engine := matcher.NewEngine()
+	req := core.IncomingRequest{Method: methodGET, Path: pathUserOne}
+	res, err := engine.Match(context.Background(), req, scenarioTestStubs())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !res.Matched || res.Stub.ID != stubBeforeCreate {
+		t.Fatalf("expected %s, got %+v", stubBeforeCreate, res)
+	}
+}
+
+func TestEngine_Match_ScenariosTransitions(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	stubs := scenarioTestStubs()
+	store := storage.NewMemoryScenarioStore()
+	engine := matcher.NewEngineWithScenarios(store)
+
+	res, err := engine.Match(ctx, core.IncomingRequest{Method: methodGET, Path: pathUserOne}, stubs)
+	if err != nil || !res.Matched || res.Stub.ID != stubBeforeCreate {
+		t.Fatalf("expected %s initially, got %+v (err=%v)", stubBeforeCreate, res, err)
+	}
+
+	if err := store.SetState(ctx, scenarioUsers, "Created"); err != nil {
+		t.Fatalf("SetState failed: %v", err)
+	}
+
+	res, err = engine.Match(ctx, core.IncomingRequest{Method: methodGET, Path: pathUserOne}, stubs)
+	if err != nil || !res.Matched || res.Stub.ID != "after-create" {
+		t.Fatalf("expected after-create after transition, got %+v (err=%v)", res, err)
+	}
+
+	res, err = engine.Match(ctx, core.IncomingRequest{Method: methodPOST, Path: "/users"}, stubs)
+	if err != nil || !res.Matched || res.Stub.ID != "any-state" {
+		t.Fatalf("expected any-state to match regardless of state, got %+v (err=%v)", res, err)
+	}
+}
+
+func TestEngine_Match_ScenariosError(t *testing.T) {
+	t.Parallel()
+
+	engine := matcher.NewEngineWithScenarios(failingScenarioStore{err: errScenarioBoom})
+	req := core.IncomingRequest{Method: methodGET, Path: pathUserOne}
+	_, err := engine.Match(context.Background(), req, scenarioTestStubs())
+	if !errors.Is(err, errScenarioBoom) {
+		t.Fatalf("expected errScenarioBoom, got %v", err)
+	}
 }

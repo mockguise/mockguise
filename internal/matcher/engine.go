@@ -27,12 +27,21 @@ var _ core.RequestMatcher = (*Engine)(nil)
 type Engine struct {
 	mu         sync.RWMutex
 	regexCache map[string]*regexp.Regexp
+	scenarios  core.ScenarioStore
 }
 
 // NewEngine creates a new request matching Engine with an initialized regex cache.
 func NewEngine() *Engine {
 	return &Engine{
 		regexCache: make(map[string]*regexp.Regexp),
+	}
+}
+
+// NewEngineWithScenarios creates a new request matching Engine backed by a ScenarioStore.
+func NewEngineWithScenarios(scenarios core.ScenarioStore) *Engine {
+	return &Engine{
+		regexCache: make(map[string]*regexp.Regexp),
+		scenarios:  scenarios,
 	}
 }
 
@@ -53,7 +62,7 @@ func (e *Engine) Match(ctx context.Context, req core.IncomingRequest, stubs []co
 			return core.MatchResult{}, fmt.Errorf("match aborted: %w", err)
 		}
 
-		matched, score, err := e.matchStub(req, stub)
+		matched, score, err := e.matchStub(ctx, req, stub)
 		if err != nil {
 			return core.MatchResult{}, err
 		}
@@ -92,7 +101,12 @@ func isBetterMatch(candidateScore int, candidate core.Stub, hasBest bool, bestSc
 	return candidate.LoadOrder < best.LoadOrder
 }
 
-func (e *Engine) matchStub(req core.IncomingRequest, stub core.Stub) (bool, int, error) {
+func (e *Engine) matchStub(ctx context.Context, req core.IncomingRequest, stub core.Stub) (bool, int, error) {
+	ok, err := e.matchScenario(ctx, stub.Scenario)
+	if err != nil || !ok {
+		return false, 0, err
+	}
+
 	ok, methodScore := matchMethod(stub.Request.Method, req.Method)
 	if !ok {
 		return false, 0, nil
@@ -114,6 +128,21 @@ func (e *Engine) matchStub(req core.IncomingRequest, stub core.Stub) (bool, int,
 	}
 
 	return true, methodScore + pathScore + headerScore + queryScore, nil
+}
+
+func (e *Engine) matchScenario(ctx context.Context, scenario *core.ScenarioConfig) (bool, error) {
+	if scenario == nil || scenario.RequiredState == "" {
+		return true, nil
+	}
+	if e.scenarios == nil {
+		return scenario.RequiredState == core.DefaultScenarioState, nil
+	}
+
+	state, err := e.scenarios.GetState(ctx, scenario.Name)
+	if err != nil {
+		return false, fmt.Errorf("get scenario state: %w", err)
+	}
+	return state == scenario.RequiredState, nil
 }
 
 func matchMethod(patternMethod, reqMethod string) (bool, int) {

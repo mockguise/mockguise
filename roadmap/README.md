@@ -29,13 +29,13 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | **1C** | `internal/matcher` (method, exact/prefix/regex path, headers, query) | Yes (after 1A ports) | `Done` |
 | **1D** | `internal/response` static builder + `internal/server` HTTP server & `/health` | Yes (after 1A ports) | `Done` |
 
-## v0.1.0 — Dynamic Responses & Stateful Scenarios (`In Progress`)
+## v0.1.0 — Dynamic Responses & Stateful Scenarios (`Done`)
 > Prioritized before Phase 2 so YAML-driven mocks cover dynamic payloads, pagination, and WireMock-style state transitions.
 
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
 | **4B** | Dynamic Response Templating (`template: true`, request vars, `jsonPath`, `uuid`, `now`, `seq`, pagination) | Yes | `Done` |
-| **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `In Progress` |
+| **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `Done` |
 
 ## Phase 2 — Admin API & Observability (`Planned`)
 > Depends on Phase 1.
@@ -67,7 +67,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
-| **5A** | Stateful Scenarios (promoted to `v0.1.0`) | Yes | `In Progress` |
+| **5A** | Stateful Scenarios (promoted to `v0.1.0`) | Yes | `Done` |
 | **5B** | Proxy mode & Record/Playback to YAML files | Yes | `Planned` |
 | **5C** | Async Webhooks / Callbacks | Yes | `Planned` |
 | **5D** | Multi-arch GHCR releases (`amd64`/`arm64`) & GitHub Pages docs site | Yes | `Planned` |

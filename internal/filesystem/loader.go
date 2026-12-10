@@ -194,6 +194,7 @@ func extractDocStubs(relPath string, doc yamlDocument) ([]yamlStub, []core.Valid
 		ID:       doc.ID,
 		Name:     doc.Name,
 		Priority: doc.Priority,
+		Scenario: doc.Scenario,
 		Request:  doc.Request,
 		Response: doc.Response,
 	}}, nil
@@ -245,10 +246,12 @@ func convertStub(relPath string, index, loadOrder int, ys yamlStub) (core.Stub, 
 		id = fmt.Sprintf("%s#%d", relPath, index)
 	}
 
+	scenarioCfg, scenarioErrs := convertScenario(relPath, ys.Scenario)
 	reqPattern, reqErrs := convertRequest(relPath, ys.Request)
 	respDef, respErrs := convertResponse(relPath, ys.Response)
 
 	var allErrs []core.ValidationError
+	allErrs = append(allErrs, scenarioErrs...)
 	allErrs = append(allErrs, reqErrs...)
 	allErrs = append(allErrs, respErrs...)
 	if len(allErrs) > 0 {
@@ -261,8 +264,44 @@ func convertStub(relPath string, index, loadOrder int, ys yamlStub) (core.Stub, 
 		Priority:  ys.Priority,
 		Source:    relPath,
 		LoadOrder: loadOrder,
+		Scenario:  scenarioCfg,
 		Request:   reqPattern,
 		Response:  respDef,
+	}, nil
+}
+
+func convertScenario(relPath string, sc *yamlScenario) (*core.ScenarioConfig, []core.ValidationError) {
+	if sc == nil {
+		return nil, nil
+	}
+
+	name := strings.TrimSpace(sc.Name)
+	requiredState := strings.TrimSpace(sc.RequiredState)
+	newState := strings.TrimSpace(sc.NewState)
+
+	var errs []core.ValidationError
+	if name == "" {
+		errs = append(errs, core.ValidationError{
+			File:    relPath,
+			Field:   "scenario.name",
+			Message: "scenario.name is required",
+		})
+	}
+	if requiredState == "" && newState == "" {
+		errs = append(errs, core.ValidationError{
+			File:    relPath,
+			Field:   "scenario",
+			Message: "scenario must define requiredState or newState",
+		})
+	}
+	if len(errs) > 0 {
+		return nil, errs
+	}
+
+	return &core.ScenarioConfig{
+		Name:          name,
+		RequiredState: requiredState,
+		NewState:      newState,
 	}, nil
 }
 

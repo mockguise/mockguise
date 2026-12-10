@@ -32,15 +32,17 @@ type Config struct {
 	Port              int
 	ReadHeaderTimeout time.Duration
 	IdleTimeout       time.Duration
+	Scenarios         core.ScenarioStore
 }
 
 // Server serves HTTP mock responses using a StubReader, RequestMatcher, and ResponseBuilder.
 type Server struct {
-	cfg     Config
-	store   core.StubReader
-	matcher core.RequestMatcher
-	builder core.ResponseBuilder
-	handler http.Handler
+	cfg       Config
+	store     core.StubReader
+	matcher   core.RequestMatcher
+	builder   core.ResponseBuilder
+	scenarios core.ScenarioStore
+	handler   http.Handler
 }
 
 type healthResponse struct {
@@ -65,10 +67,11 @@ func New(
 	builder core.ResponseBuilder,
 ) *Server {
 	s := &Server{
-		cfg:     normalizeConfig(cfg),
-		store:   store,
-		matcher: matcher,
-		builder: builder,
+		cfg:       normalizeConfig(cfg),
+		store:     store,
+		matcher:   matcher,
+		builder:   builder,
+		scenarios: cfg.Scenarios,
 	}
 	s.handler = http.HandlerFunc(s.serveHTTP)
 	return s
@@ -159,6 +162,13 @@ func (s *Server) handleMock(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "failed to build response"})
 		return
+	}
+
+	if s.scenarios != nil && matchRes.Stub.Scenario != nil && matchRes.Stub.Scenario.NewState != "" {
+		if err := s.scenarios.SetState(ctx, matchRes.Stub.Scenario.Name, matchRes.Stub.Scenario.NewState); err != nil {
+			writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "failed to update scenario state"})
+			return
+		}
 	}
 
 	writeRenderedResponse(w, rendered)

@@ -326,3 +326,177 @@ func waitForHealth(t *testing.T, url string) {
 	}
 	t.Fatalf("health endpoint %s did not become ready", url)
 }
+
+type failingScenarioStore struct {
+	err error
+}
+
+func (f failingScenarioStore) GetState(_ context.Context, _ string) (string, error) {
+	return core.DefaultScenarioState, nil
+}
+
+func (f failingScenarioStore) SetState(_ context.Context, _, _ string) error {
+	return f.err
+}
+
+func (f failingScenarioStore) Reset(_ context.Context) error {
+	return f.err
+}
+
+const (
+	scenarioUserLifecycle = "user-lifecycle"
+	pathUserOne           = "/users/1"
+)
+
+func seedScenarioStubs(ctx context.Context, t *testing.T, store *storage.MemoryStubStore) {
+	t.Helper()
+	err := store.SaveBatch(ctx, []core.Stub{
+		{
+			ID:        "get-user-not-found",
+			LoadOrder: 0,
+			Scenario: &core.ScenarioConfig{
+				Name:          scenarioUserLifecycle,
+				RequiredState: core.DefaultScenarioState,
+			},
+			Request: core.RequestPattern{
+				Method: http.MethodGet,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: pathUserOne},
+			},
+			Response: core.ResponseDefinition{Status: http.StatusNotFound, Body: `{"error":"not found"}`},
+		},
+		{
+			ID:        "create-user",
+			LoadOrder: 1,
+			Scenario: &core.ScenarioConfig{
+				Name:          scenarioUserLifecycle,
+				RequiredState: core.DefaultScenarioState,
+				NewState:      "Created",
+			},
+			Request: core.RequestPattern{
+				Method: http.MethodPost,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: "/users"},
+			},
+			Response: core.ResponseDefinition{
+				Status:   http.StatusCreated,
+				Template: true,
+				Headers:  map[string]string{"Location": "/users/{{jsonPath .Request.Body \"$.id\"}}"},
+				Body:     `{"id":{{jsonPath .Request.Body "$.id"}},"name":"{{jsonPath .Request.Body "$.name"}}"}`,
+			},
+		},
+		{
+			ID:        "get-user-created",
+			LoadOrder: 2,
+			Scenario:  &core.ScenarioConfig{Name: scenarioUserLifecycle, RequiredState: "Created"},
+			Request: core.RequestPattern{
+				Method: http.MethodGet,
+				Path:   core.StringMatcher{Operator: core.MatchExact, Value: pathUserOne},
+			},
+			Response: core.ResponseDefinition{Status: http.StatusOK, Body: `{"id":1,"name":"Alice"}`},
+		},
+	})
+	if err != nil {
+		t.Fatalf("save batch: %v", err)
+	}
+}
+
+func doScenarioReq(
+	ctx context.Context,
+	t *testing.T,
+	client *http.Client,
+	method, targetURL, body string,
+) (int, http.Header, string) {
+	t.Helper()
+	var bodyReader io.Reader
+	if body != "" {
+		bodyReader = strings.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, targetURL, bodyReader)
+	if err != nil {
+		t.Fatalf("new request: %v", err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("do request %s %s: %v", method, targetURL, err)
+	}
+	respBody, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+	return resp.StatusCode, resp.Header, string(respBody)
+}
+
+func TestServerStatefulScenarioLifecycle(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	store := storage.NewMemoryStubStore()
+	seedScenarioStubs(ctx, t, store)
+
+	scenarios := storage.NewMemoryScenarioStore()
+	srv := server.New(
+		server.Config{Scenarios: scenarios},
+		store,
+		matcher.NewEngineWithScenarios(scenarios),
+		response.NewTemplateBuilder(response.NewStaticBuilder()),
+	)
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+
+	code, _, _ := doScenarioReq(ctx, t, ts.Client(), http.MethodGet, ts.URL+pathUserOne, "")
+	if code != http.StatusNotFound {
+		t.Fatalf("expected 404 before create, got %d", code)
+	}
+
+	code, hdr, _ := doScenarioReq(
+		ctx, t, ts.Client(), http.MethodPost, ts.URL+"/users", `{"id":1,"name":"Alice"}`,
+	)
+	if code != http.StatusCreated {
+		t.Fatalf("expected 201 on create, got %d", code)
+	}
+	if loc := hdr.Get("Location"); loc != pathUserOne {
+		t.Fatalf("expected Location %s, got %q", pathUserOne, loc)
+	}
+
+	code, _, respBody := doScenarioReq(ctx, t, ts.Client(), http.MethodGet, ts.URL+pathUserOne, "")
+	if code != http.StatusOK {
+		t.Fatalf("expected 200 after create, got %d", code)
+	}
+	if respBody != `{"id":1,"name":"Alice"}` {
+		t.Fatalf("unexpected body: %s", respBody)
+	}
+}
+
+func TestServerScenarioSetStateError(t *testing.T) {
+	t.Parallel()
+
+	store := storage.NewMemoryStubStore()
+	err := store.Save(context.Background(), core.Stub{
+		ID:       "transition-stub",
+		Scenario: &core.ScenarioConfig{Name: "flow", NewState: "Next"},
+		Request: core.RequestPattern{
+			Method: http.MethodPost,
+			Path:   core.StringMatcher{Operator: core.MatchExact, Value: "/step"},
+		},
+		Response: core.ResponseDefinition{Status: http.StatusOK},
+	})
+	if err != nil {
+		t.Fatalf("save stub: %v", err)
+	}
+
+	scenarios := failingScenarioStore{err: errStubFailure}
+	srv := server.New(
+		server.Config{Scenarios: scenarios},
+		store,
+		matcher.NewEngineWithScenarios(scenarios),
+		response.NewStaticBuilder(),
+	)
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/step", nil)
+	srv.Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "failed to update scenario state") {
+		t.Fatalf("unexpected error body: %s", rec.Body.String())
+	}
+}

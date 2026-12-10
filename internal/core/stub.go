@@ -36,6 +36,16 @@ type RequestPattern struct {
 	Query   map[string]StringMatcher
 }
 
+// DefaultScenarioState is the initial state of any scenario before any transition occurs.
+const DefaultScenarioState = "Started"
+
+// ScenarioConfig defines WireMock-style stateful scenario preconditions and transitions for a stub.
+type ScenarioConfig struct {
+	Name          string
+	RequiredState string
+	NewState      string
+}
+
 // Stub represents a mock endpoint mapping and its configured response.
 type Stub struct {
 	ID        string
@@ -43,6 +53,7 @@ type Stub struct {
 	Priority  int
 	Source    string
 	LoadOrder int
+	Scenario  *ScenarioConfig
 	Request   RequestPattern
 	Response  ResponseDefinition
 }
@@ -50,6 +61,10 @@ type Stub struct {
 // Clone returns a deep copy of the Stub so callers cannot share mutable map state.
 func (s Stub) Clone() Stub {
 	cloned := s
+	if s.Scenario != nil {
+		sc := *s.Scenario
+		cloned.Scenario = &sc
+	}
 	cloned.Request.Headers = maps.Clone(s.Request.Headers)
 	cloned.Request.Query = maps.Clone(s.Request.Query)
 	cloned.Response.Headers = maps.Clone(s.Response.Headers)

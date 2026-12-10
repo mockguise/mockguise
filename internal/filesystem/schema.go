@@ -18,6 +18,7 @@ type yamlDocument struct {
 	ID       string        `yaml:"id"`
 	Name     string        `yaml:"name"`
 	Priority int           `yaml:"priority"`
+	Scenario *yamlScenario `yaml:"scenario"`
 	Request  *yamlRequest  `yaml:"request"`
 	Response *yamlResponse `yaml:"response"`
 }
@@ -27,6 +28,7 @@ func (d yamlDocument) isEmpty() bool {
 		d.ID == "" &&
 		d.Name == "" &&
 		d.Priority == 0 &&
+		d.Scenario == nil &&
 		d.Request == nil &&
 		d.Response == nil
 }
@@ -35,6 +37,7 @@ func (d yamlDocument) hasStubFields() bool {
 	return d.ID != "" ||
 		d.Name != "" ||
 		d.Priority != 0 ||
+		d.Scenario != nil ||
 		d.Request != nil ||
 		d.Response != nil
 }
@@ -43,8 +46,15 @@ type yamlStub struct {
 	ID       string        `yaml:"id"`
 	Name     string        `yaml:"name"`
 	Priority int           `yaml:"priority"`
+	Scenario *yamlScenario `yaml:"scenario"`
 	Request  *yamlRequest  `yaml:"request"`
 	Response *yamlResponse `yaml:"response"`
+}
+
+type yamlScenario struct {
+	Name          string `yaml:"name"`
+	RequiredState string `yaml:"requiredState"`
+	NewState      string `yaml:"newState"`
 }
 
 type yamlRequest struct {
