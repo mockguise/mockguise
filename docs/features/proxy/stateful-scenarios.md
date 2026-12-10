@@ -1,6 +1,6 @@
 # Stateful Scenarios
 
-- **Status**: `Planned` (Phase 5 — Front 5A)
+- **Status**: `In Progress` (v0.1.0 — Front 5A)
 - **Domain**: Stateful Mocks & Proxy
 
 ## Purpose

@@ -35,7 +35,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
 | **4B** | Dynamic Response Templating (`template: true`, request vars, `jsonPath`, `uuid`, `now`, `seq`, pagination) | Yes | `Done` |
-| **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `Planned` |
+| **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `In Progress` |
 
 ## Phase 2 — Admin API & Observability (`Planned`)
 > Depends on Phase 1.
@@ -67,7 +67,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
-| **5A** | Stateful Scenarios (promoted to `v0.1.0`) | Yes | `Planned` |
+| **5A** | Stateful Scenarios (promoted to `v0.1.0`) | Yes | `In Progress` |
 | **5B** | Proxy mode & Record/Playback to YAML files | Yes | `Planned` |
 | **5C** | Async Webhooks / Callbacks | Yes | `Planned` |
 | **5D** | Multi-arch GHCR releases (`amd64`/`arm64`) & GitHub Pages docs site | Yes | `Planned` |
