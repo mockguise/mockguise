@@ -6,8 +6,9 @@ This file defines the mandatory rules for all human contributors and AI agents w
 
 ## 1. Workflow: PR-First & Parallel Execution
 
-1. **Open a PR before writing implementation code**:
-   - Every task or feature front starts with opening a **Draft PR** describing the scope, affected packages, and target roadmap item.
+1. **Branch from `main`, PR to `main`, and open a Draft PR first**:
+   - Every task or feature branch MUST be created from `main` and every PR MUST target `main` (never chain PRs into other feature branches).
+   - Start by opening a **Draft PR** describing the scope, affected packages, and target roadmap item.
    - This keeps work visible and enables parallel contributions across independent fronts without stepping on each other's toes.
 2. **Keep PRs focused and small**:
    - One PR = one vertical slice or one well-defined interface/adapter front.
