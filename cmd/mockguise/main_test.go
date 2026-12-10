@@ -293,3 +293,60 @@ func TestRunServeRealServerCancel(t *testing.T) {
 		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr.String())
 	}
 }
+
+func TestRunServeWithScenarios(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	stubYAML := `
+stubs:
+  - id: fail-first
+    scenario:
+      name: retry-flow
+      requiredState: Started
+      newState: Ready
+    request:
+      method: GET
+      path: /data
+    response:
+      status: 503
+  - id: succeed-next
+    scenario:
+      name: retry-flow
+      requiredState: Ready
+    request:
+      method: GET
+      path: /data
+    response:
+      status: 200
+      body: ok
+`
+	if err := os.WriteFile(filepath.Join(dir, "retry.yaml"), []byte(stubYAML), 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := runWithContext(
+		context.Background(),
+		[]string{cmdServe, flagMappingsDir, dir},
+		&stdout,
+		&stderr,
+		func(_ context.Context, srv *server.Server) error {
+			rec1 := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec1, httptest.NewRequest(http.MethodGet, "/data", nil))
+			if rec1.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected 503 on first call, got %d", rec1.Code)
+			}
+
+			rec2 := httptest.NewRecorder()
+			srv.Handler().ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/data", nil))
+			if rec2.Code != http.StatusOK || rec2.Body.String() != "ok" {
+				t.Fatalf("expected 200 ok on second call, got %d %q", rec2.Code, rec2.Body.String())
+			}
+			return nil
+		},
+	)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr.String())
+	}
+}

@@ -354,3 +354,77 @@ response:
 		}
 	}
 }
+
+func TestLoaderScenarios(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, dir, "flow.yaml", `
+stubs:
+  - id: get-before-create
+    scenario:
+      name: user-lifecycle
+      requiredState: Started
+    request:
+      method: GET
+      path: /users/1
+    response:
+      status: 404
+  - id: create-user
+    scenario:
+      name: user-lifecycle
+      newState: Created
+    request:
+      method: POST
+      path: /users
+    response:
+      status: 201
+`)
+
+	stubs, err := filesystem.NewLoader().Load(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("unexpected load error: %v", err)
+	}
+	if len(stubs) != 2 {
+		t.Fatalf("expected 2 stubs, got %d", len(stubs))
+	}
+	if stubs[0].Scenario == nil || stubs[0].Scenario.Name != "user-lifecycle" ||
+		stubs[0].Scenario.RequiredState != "Started" || stubs[0].Scenario.NewState != "" {
+		t.Fatalf("unexpected first scenario: %+v", stubs[0].Scenario)
+	}
+	if stubs[1].Scenario == nil || stubs[1].Scenario.Name != "user-lifecycle" ||
+		stubs[1].Scenario.RequiredState != "" || stubs[1].Scenario.NewState != "Created" {
+		t.Fatalf("unexpected second scenario: %+v", stubs[1].Scenario)
+	}
+}
+
+func TestLoaderInvalidScenarios(t *testing.T) {
+	t.Parallel()
+
+	assertInvalidStubCase(t, "missing scenario name", `
+scenario:
+  requiredState: Started
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "blank scenario name", `
+scenario:
+  name: "   "
+  newState: Created
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "missing requiredState and newState", `
+scenario:
+  name: user-lifecycle
+request:
+  path: /users
+`)
+	assertInvalidStubCase(t, "combine stubs with top-level scenario", `
+scenario:
+  name: user-lifecycle
+  newState: Created
+stubs:
+  - request:
+      path: /users
+`)
+}

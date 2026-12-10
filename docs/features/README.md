@@ -21,7 +21,7 @@ Each feature is documented in its own dedicated file under a domain directory. D
 - [Request Journal & Verification](admin-api/request-journal.md) — `Planned` (Phase 2)
 
 ## 5. Stateful Mocks & Proxy
-- [Stateful Scenarios](proxy/stateful-scenarios.md) — `Planned` (Phase 5)
+- [Stateful Scenarios](proxy/stateful-scenarios.md) — `Done` (v0.1.0)
 - [Proxy & Record/Playback](proxy/record-and-playback.md) — `Planned` (Phase 5)
 
 ## 6. Web UI (`web/`)

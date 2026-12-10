@@ -95,10 +95,11 @@ func runServe(
 		return 1
 	}
 
+	scenarioStore := storage.NewMemoryScenarioStore()
 	srv := server.New(
-		server.Config{Host: *host, Port: *port},
+		server.Config{Host: *host, Port: *port, Scenarios: scenarioStore},
 		store,
-		matcher.NewEngine(),
+		matcher.NewEngineWithScenarios(scenarioStore),
 		response.NewTemplateBuilder(response.NewStaticBuilder()),
 	)
 
