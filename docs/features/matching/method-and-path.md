@@ -1,6 +1,6 @@
 # Method & Path Matching
 
-- **Status**: `Planned` (Phase 1 — Front 1C)
+- **Status**: `In Progress` (Phase 1 — Front 1C)
 - **Domain**: Request Matching
 
 ## Purpose

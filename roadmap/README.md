@@ -26,7 +26,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | :--- | :--- | :--- | :--- |
 | **1A** | `internal/core` domain & ports + `internal/storage` thread-safe in-memory store | Yes (first) | `Done` |
 | **1B** | `internal/filesystem` recursive YAML directory loader + `validate` CLI | Yes (after 1A ports) | `Done` |
-| **1C** | `internal/matcher` (method, exact/prefix/regex path, headers, query) | Yes (after 1A ports) | `Planned` |
+| **1C** | `internal/matcher` (method, exact/prefix/regex path, headers, query) | Yes (after 1A ports) | `In Progress` |
 | **1D** | `internal/response` static builder + `internal/server` HTTP server & `/health` | Yes (after 1A ports) | `Planned` |
 
 ## Phase 2 — Admin API & Observability (`Planned`)
