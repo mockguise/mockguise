@@ -1,12 +1,12 @@
 # Mapping Validation CLI
 
-- **Status**: `Planned` (Phase 1 — Front 1B)
+- **Status**: `Done` (Phase 1 — Front 1B)
 - **Domain**: Filesystem Mapping
 
 ## Purpose
 Validate YAML mapping directories offline (e.g., in CI pipelines) without starting the HTTP server.
 
-## Planned CLI Usage
+## CLI Usage
 ```bash
 mockguise validate --mappings-dir ./mappings
 ```

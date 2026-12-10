@@ -1,6 +1,6 @@
 # YAML Directory Loader
 
-- **Status**: `Planned` (Phase 1 — Front 1B)
+- **Status**: `Done` (Phase 1 — Front 1B)
 - **Domain**: Filesystem Mapping
 
 ## Purpose
@@ -13,7 +13,7 @@ Recursively load stub definitions from `.yaml` / `.yml` files in a configured di
 - Generates deterministic `ID` (`<rel-path>#<index>`) when omitted, and records `Source` and monotonic `LoadOrder`.
 - `priority` uses higher-integer-wins semantics (default `0`).
 
-## Planned YAML Example
+## YAML Example
 ```yaml
 name: get-user
 priority: 10

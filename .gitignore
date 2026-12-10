@@ -1,7 +1,7 @@
 # Binaries & build outputs
 /bin/
 /dist/
-mockguise
+/mockguise
 *.exe
 *.out
 coverage.txt

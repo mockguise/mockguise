@@ -1,12 +1,12 @@
 # Method & Path Matching
 
-- **Status**: `Planned` (Phase 1 — Front 1C)
+- **Status**: `Done` (Phase 1 — Front 1C)
 - **Domain**: Request Matching
 
 ## Purpose
 Match incoming HTTP requests against stub definitions by HTTP method and URL path, resolving ties deterministically.
 
-## Planned Match Modes
+## Match Modes
 - **Method**: Case-insensitive HTTP method match (`""` or `"*"` matches any method).
 - **Exact**: `path: /api/v1/users` — exact URL path equality.
 - **Prefix**: `pathPrefix: /api/v1/*` (strips trailing `*`) — prefix match via `strings.HasPrefix`.

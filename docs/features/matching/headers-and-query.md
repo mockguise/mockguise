@@ -1,6 +1,6 @@
 # Headers & Query Matching
 
-- **Status**: `Planned` (Phase 1 — Front 1C)
+- **Status**: `Done` (Phase 1 — Front 1C)
 - **Domain**: Request Matching
 
 ## Purpose
