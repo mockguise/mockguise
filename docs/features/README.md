@@ -13,7 +13,7 @@ Each feature is documented in its own dedicated file under a domain directory. D
 
 ## 3. Response & Simulation
 - [Static Responses](response/static-response.md) — `Planned` (Phase 1)
-- [Dynamic Response Templating](response/response-templating.md) — `In Progress` (v0.1.0)
+- [Dynamic Response Templating](response/response-templating.md) — `Done` (v0.1.0)
 - [Latency & Fault Injection](response/latency-and-faults.md) — `Planned` (Phase 4)
 
 ## 4. Admin API & Observability

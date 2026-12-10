@@ -57,10 +57,27 @@ type yamlRequest struct {
 }
 
 type yamlResponse struct {
-	Status     int               `yaml:"status"`
-	Headers    map[string]string `yaml:"headers"`
-	Body       *string           `yaml:"body"`
-	BodyBase64 *string           `yaml:"bodyBase64"`
+	Status     int                       `yaml:"status"`
+	Headers    map[string]yamlLineString `yaml:"headers"`
+	Body       *yamlLineString           `yaml:"body"`
+	BodyBase64 *string                   `yaml:"bodyBase64"`
+	Template   bool                      `yaml:"template"`
+}
+
+type yamlLineString struct {
+	Value string
+	Line  int
+}
+
+// UnmarshalYAML decodes a scalar string and records its YAML line number.
+func (s *yamlLineString) UnmarshalYAML(value *yaml.Node) error {
+	var v string
+	if err := value.Decode(&v); err != nil {
+		return fmt.Errorf("decode string field: %w", err)
+	}
+	s.Value = v
+	s.Line = value.Line
+	return nil
 }
 
 // YAMLStringMatcher represents a header or query matcher in YAML, supporting

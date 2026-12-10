@@ -267,6 +267,12 @@ func TestLoaderResponseValidationErrors(t *testing.T) {
 			content: "response:\n  body: hello\n  bodyBase64: aGVsbG8=\n",
 		},
 		{name: "invalid bodyBase64", content: "response:\n  bodyBase64: \"!!!not-base64!!!\"\n"},
+		{name: "template with bodyBase64", content: "response:\n  template: true\n  bodyBase64: aGVsbG8=\n"},
+		{name: "invalid template body", content: "response:\n  template: true\n  body: \"{{if .Request.Method}}\"\n"},
+		{
+			name:    "invalid template header",
+			content: "response:\n  template: true\n  headers:\n    Location: \"/users/{{.Missing\"\n",
+		},
 	}
 
 	for _, tc := range cases {
@@ -311,5 +317,40 @@ func TestLoaderMissingDirectoryAndCanceledContext(t *testing.T) {
 	}
 	if _, err := loader.Validate(ctx, t.TempDir()); !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected context.Canceled from Validate, got %v", err)
+	}
+}
+
+func TestLoaderTemplateValidationWithLineNumbers(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeTestFile(t, dir, "ok.yaml", `
+request:
+  path: /users
+response:
+  template: true
+  headers:
+    Location: "/users/{{uuid}}"
+  body: |
+    {"id":"{{uuid}}"}
+`)
+	writeTestFile(t, dir, "bad.yaml",
+		"response:\n  template: true\n  headers:\n    Location: \"{{.Broken\"\n  body: \"{{unknownFunc}}\"\n")
+
+	stubs, err := filesystem.NewLoader().Load(context.Background(), dir)
+	if err == nil {
+		t.Fatalf("expected Load to fail on bad.yaml, got %d stubs", len(stubs))
+	}
+
+	valErrs, err := filesystem.NewLoader().Validate(context.Background(), dir)
+	if err != nil {
+		t.Fatalf("Validate failed: %v", err)
+	}
+	if len(valErrs) != 2 {
+		t.Fatalf("expected 2 validation errors, got %d: %+v", len(valErrs), valErrs)
+	}
+	for _, ve := range valErrs {
+		if ve.File != "bad.yaml" || ve.Line == 0 {
+			t.Errorf("expected bad.yaml with non-zero line, got %+v", ve)
+		}
 	}
 }

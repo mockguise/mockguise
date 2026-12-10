@@ -34,7 +34,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
-| **4B** | Dynamic Response Templating (`template: true`, request vars, `jsonPath`, `uuid`, `now`, `seq`, pagination) | Yes | `In Progress` |
+| **4B** | Dynamic Response Templating (`template: true`, request vars, `jsonPath`, `uuid`, `now`, `seq`, pagination) | Yes | `Done` |
 | **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `Planned` |
 
 ## Phase 2 — Admin API & Observability (`Planned`)
@@ -60,7 +60,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
 | **4A** | Body matchers (`equalToJson`, `matchesJsonPath`, `contains`, regex, XML/XPath) | Yes | `Planned` |
-| **4B** | Dynamic Response Templating (promoted to `v0.1.0`) | Yes | `In Progress` |
+| **4B** | Dynamic Response Templating (promoted to `v0.1.0`) | Yes | `Done` |
 | **4C** | Latency simulation (fixed, random/lognormal) & Fault injection | Yes | `Planned` |
 
 ## Phase 5 — Stateful Mocks, Proxy & Ecosystem (`Planned`)

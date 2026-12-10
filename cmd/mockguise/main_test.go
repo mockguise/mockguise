@@ -231,6 +231,37 @@ func TestRunServeInjectedRunner(t *testing.T) {
 	}
 }
 
+func TestRunServeTemplatedStub(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	stubYAML := "request:\n  method: GET\n  pathPrefix: /greet\n" +
+		"response:\n  status: 200\n  template: true\n  body: \"hello {{pathSegment 1}}\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "greet.yaml"), []byte(stubYAML), 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	code := runWithContext(
+		context.Background(),
+		[]string{cmdServe, flagMappingsDir, dir, flagHost, loopbackHost, flagPort, "8082"},
+		&stdout,
+		&stderr,
+		func(_ context.Context, srv *server.Server) error {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, "/greet/world", nil)
+			srv.Handler().ServeHTTP(rec, req)
+			if rec.Code != http.StatusOK || rec.Body.String() != "hello world" {
+				t.Fatalf("unexpected templated response: %d %q", rec.Code, rec.Body.String())
+			}
+			return nil
+		},
+	)
+	if code != 0 {
+		t.Fatalf("expected exit 0, got %d (stderr: %s)", code, stderr.String())
+	}
+}
+
 func TestRunServeRealServerCancel(t *testing.T) {
 	t.Parallel()
 

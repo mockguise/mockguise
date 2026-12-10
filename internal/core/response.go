@@ -6,6 +6,7 @@ type ResponseDefinition struct {
 	Headers    map[string]string
 	Body       string
 	BodyBase64 string
+	Template   bool
 }
 
 // RenderedResponse is the concrete response produced by a ResponseBuilder.

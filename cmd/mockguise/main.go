@@ -99,7 +99,7 @@ func runServe(
 		server.Config{Host: *host, Port: *port},
 		store,
 		matcher.NewEngine(),
-		response.NewStaticBuilder(),
+		response.NewTemplateBuilder(response.NewStaticBuilder()),
 	)
 
 	_, _ = fmt.Fprintf(stdout, "serving %d stub(s) on %s:%d\n", len(stubs), *host, *port)
