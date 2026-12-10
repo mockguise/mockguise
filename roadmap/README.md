@@ -11,7 +11,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 
 ---
 
-## Phase 0 — Foundation & Guardrails (`In Progress` -> Initial Setup)
+## Phase 0 — Foundation & Guardrails (`Done`)
 - [x] Repository structure (`cmd/`, `internal/`, `web/`, `docs/`, `roadmap/`)
 - [x] `AGENTS.md` (SOLID, PR-first, >= 90% coverage, modular docs)
 - [x] `.golangci.yml` (Detekt-style lint + `depguard` for `internal/core`)

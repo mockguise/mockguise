@@ -11,11 +11,12 @@ This file defines the mandatory rules for all human contributors and AI agents w
    - This keeps work visible and enables parallel contributions across independent fronts without stepping on each other's toes.
 2. **Keep PRs focused and small**:
    - One PR = one vertical slice or one well-defined interface/adapter front.
-3. **Living Documentation is mandatory**:
-   - Every PR that adds, changes, or removes behavior MUST update:
-     - The corresponding feature doc under `docs/features/<domain>/<feature>.md` and `docs/features/README.md`.
-     - `docs/architecture.md` if package boundaries, interfaces, or data flows change.
-     - `roadmap/README.md` status (`Planned` -> `In Progress` -> `Done`).
+3. **Living Documentation is mandatory (in the feature's own PR/MR)**:
+   - Every PR that implements, changes, or removes a feature MUST update its documentation **before being marked ready or merged**:
+     - Update the corresponding feature doc under `docs/features/<domain>/<feature>.md`: set **Status** to `Done` (or `In Progress` while still a Draft PR), replace any `Planned` headings/placeholders with the actual implemented behavior, YAML schema, CLI/API usage, and edge cases.
+     - Update the status in `docs/features/README.md` (`Planned` -> `In Progress` -> `Done`) so the index never stays `Planned` after a feature PR is merged.
+     - Update `docs/architecture.md` if package boundaries, interfaces, or data flows change.
+     - Update `roadmap/README.md` status (`Planned` -> `In Progress` -> `Done`).
 
 ---
 
