@@ -29,6 +29,14 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | **1C** | `internal/matcher` (method, exact/prefix/regex path, headers, query) | Yes (after 1A ports) | `Done` |
 | **1D** | `internal/response` static builder + `internal/server` HTTP server & `/health` | Yes (after 1A ports) | `Done` |
 
+## v0.1.0 — Dynamic Responses & Stateful Scenarios (`In Progress`)
+> Prioritized before Phase 2 so YAML-driven mocks cover dynamic payloads, pagination, and WireMock-style state transitions.
+
+| Front | Scope | Parallelizable? | Status |
+| :--- | :--- | :--- | :--- |
+| **4B** | Dynamic Response Templating (`template: true`, request vars, `jsonPath`, `uuid`, `now`, `seq`, pagination) | Yes | `In Progress` |
+| **5A** | Stateful Scenarios (WireMock-style `name`, `requiredState`, `newState`, `Started` default) | After 4B or parallel | `Planned` |
+
 ## Phase 2 — Admin API & Observability (`Planned`)
 > Depends on Phase 1.
 
@@ -52,14 +60,14 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
 | **4A** | Body matchers (`equalToJson`, `matchesJsonPath`, `contains`, regex, XML/XPath) | Yes | `Planned` |
-| **4B** | Dynamic Response Templating (request vars, UUID, timestamps, random) | Yes | `Planned` |
+| **4B** | Dynamic Response Templating (promoted to `v0.1.0`) | Yes | `In Progress` |
 | **4C** | Latency simulation (fixed, random/lognormal) & Fault injection | Yes | `Planned` |
 
 ## Phase 5 — Stateful Mocks, Proxy & Ecosystem (`Planned`)
 
 | Front | Scope | Parallelizable? | Status |
 | :--- | :--- | :--- | :--- |
-| **5A** | Stateful Scenarios (state machine transitions across requests) | Yes | `Planned` |
+| **5A** | Stateful Scenarios (promoted to `v0.1.0`) | Yes | `Planned` |
 | **5B** | Proxy mode & Record/Playback to YAML files | Yes | `Planned` |
 | **5C** | Async Webhooks / Callbacks | Yes | `Planned` |
 | **5D** | Multi-arch GHCR releases (`amd64`/`arm64`) & GitHub Pages docs site | Yes | `Planned` |

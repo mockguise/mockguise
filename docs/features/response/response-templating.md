@@ -1,6 +1,6 @@
 # Dynamic Response Templating
 
-- **Status**: `Planned` (Phase 4 — Front 4B)
+- **Status**: `In Progress` (v0.1.0 — Front 4B)
 - **Domain**: Response & Simulation
 
 ## Purpose
