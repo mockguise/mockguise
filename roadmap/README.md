@@ -19,7 +19,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 - [x] `Dockerfile` (`FROM scratch` multi-stage) & `Makefile`
 - [x] GitHub Actions CI + PR Template
 
-## Phase 1 — MVP Core & Filesystem Mapping (`Planned`)
+## Phase 1 — MVP Core & Filesystem Mapping (`Done`)
 > **Prerequisite for Phase 2 (Admin API)**: Filesystem mapping must be complete first.
 
 | Front | Scope | Parallelizable? | Status |
@@ -27,7 +27,7 @@ This document tracks all implementation phases, parallel work fronts, and curren
 | **1A** | `internal/core` domain & ports + `internal/storage` thread-safe in-memory store | Yes (first) | `Done` |
 | **1B** | `internal/filesystem` recursive YAML directory loader + `validate` CLI | Yes (after 1A ports) | `Done` |
 | **1C** | `internal/matcher` (method, exact/prefix/regex path, headers, query) | Yes (after 1A ports) | `Done` |
-| **1D** | `internal/response` static builder + `internal/server` HTTP server & `/health` | Yes (after 1A ports) | `Planned` |
+| **1D** | `internal/response` static builder + `internal/server` HTTP server & `/health` | Yes (after 1A ports) | `Done` |
 
 ## Phase 2 — Admin API & Observability (`Planned`)
 > Depends on Phase 1.
