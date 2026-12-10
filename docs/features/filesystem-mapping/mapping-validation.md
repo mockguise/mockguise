@@ -1,6 +1,6 @@
 # Mapping Validation CLI
 
-- **Status**: `In Progress` (Phase 1 — Front 1B)
+- **Status**: `Done` (Phase 1 — Front 1B)
 - **Domain**: Filesystem Mapping
 
 ## Purpose
